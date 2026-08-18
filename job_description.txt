@@ -1,0 +1,31 @@
+Job Title: Junior Python Developer & Data Analyst
+Company: TechCorp Solutions
+Location: Remote / Hybrid
+Employment Type: Full-Time
+
+About the Role:
+We are seeking a proactive and detail-oriented Junior Python Developer & Data Analyst to join our growing data and engineering team. In this role, you will develop data ingestion scripts, build automated reporting pipelines, create interactive data visualizations, and contribute to internal REST APIs and data processing workflows.
+
+Key Responsibilities:
+- Write clean, maintainable, and efficient Python code for data processing and analysis.
+- Query and transform relational databases using SQL.
+- Clean, manipulate, and analyze structured datasets using Pandas and NumPy.
+- Design and maintain automated data pipelines and RESTful API endpoints.
+- Build insightful dashboards and charts using Data Visualization tools and libraries.
+- Collaborate with team members using Git for version control, code reviews, and project tracking.
+- Troubleshoot data quality issues and optimize database queries.
+
+Minimum Qualifications & Requirements:
+- Education: Bachelor's degree in Computer Science, Information Technology, Engineering, Data Science, or related quantitative field (or equivalent practical experience/certifications).
+- Experience: Minimum 2 years of hands-on experience in software development, data analytics, or scripting with Python.
+- Required Skills:
+  * Python
+  * SQL
+  * Pandas
+  * Git
+  * Data Visualization
+  * REST APIs
+
+Preferred / Bonus Skills:
+- Experience with NumPy, Docker, AWS, Power BI, Tableau, or Scikit-learn.
+- Strong problem-solving, analytical mindset, and clear communication abilities.

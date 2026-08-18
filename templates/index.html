@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Screening Agent - Intelligent Candidate Ranking</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand-section">
+                <div class="brand-icon">⚡</div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <span class="brand-title">Resume Screening Agent</span>
+                        <span class="brand-badge">Decision-Support</span>
+                        <span id="dbStatusBadge" class="brand-badge" style="background: #ecfdf5; color: #065f46; border-color: #a7f3d0;" title="Resumes & evaluations are stored in SQLite database">
+                            💾 Database: Connected
+                        </span>
+                    </div>
+            </div>
+            <div class="header-actions">
+                <button id="openAddResumeModalBtn" class="btn btn-primary" title="Add or upload candidate resumes">
+                    <span>➕</span> Add Resumes
+                </button>
+                <button id="reScreenBtn" class="btn btn-secondary" title="Re-evaluate all resumes against current Job Description">
+                    <span>⚡</span> Re-Screen
+                </button>
+                <a href="/api/export/csv" class="btn btn-secondary" title="Download rankings as CSV spreadsheet">
+                    <span>📥</span> Export CSV
+                </a>
+                <a href="/api/export/json" class="btn btn-secondary" title="Download rankings as JSON data">
+                    <span>📦</span> Export JSON
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <main class="main-layout">
+        
+        <!-- Left Sidebar: Job Description & Quick Upload -->
+        <aside class="sidebar">
+            
+            <!-- Job Description Overview Card -->
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <span>📄</span> Target Role (JD)
+                    </h2>
+                    <button id="editJdBtn" class="btn btn-secondary btn-sm" title="Edit Job Description text">
+                        Edit JD
+                    </button>
+                </div>
+                <div class="panel-body">
+                    <div class="jd-summary-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Min Experience:</span>
+                            <span id="jdMinExp" class="meta-value">2.0 years</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Target Education:</span>
+                            <span id="jdEdu" class="meta-value" style="font-size: 0.775rem;">Bachelor's Degree</span>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 0.75rem;">
+                        <span class="meta-label" style="font-size: 0.8rem; font-weight: 600;">Required Skills:</span>
+                        <div id="jdRequiredSkillsList" class="tag-list">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resume Quick Add & Management Card -->
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <span>📤</span> Add Resumes
+                    </h2>
+                    <button id="manageResumesBtn" class="btn btn-secondary btn-sm" title="Manage / Delete active resumes">
+                        Manage
+                    </button>
+                </div>
+                <div class="panel-body">
+                    <div id="sidebarDropzone" class="dropzone">
+                        <div style="font-size: 1.5rem;">📄</div>
+                        <div class="dropzone-text">Click or drop resumes here</div>
+                        <div class="dropzone-hint">Supports .PDF, .DOCX, .TXT</div>
+                    </div>
+                    <input type="file" id="sidebarFileInput" multiple accept=".txt,.pdf,.docx" style="display: none;">
+                    
+                    <button id="pasteResumeQuickBtn" class="btn btn-secondary btn-sm" style="width: 100%; margin-top: 0.75rem;">
+                        <span>✍️</span> Paste Resume Text
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scoring Pillars Info Card -->
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <span>⚖️</span> Scoring Formula
+                    </h2>
+                </div>
+                <div class="panel-body" style="font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Required Skills Match:</span>
+                        <strong style="color: var(--accent-primary);">50%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>NLP Context Similarity (TF-IDF):</span>
+                        <strong style="color: var(--accent-primary);">30%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Relevant Work Experience:</span>
+                        <strong style="color: var(--accent-primary);">15%</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Education & Credentials:</span>
+                        <strong style="color: var(--accent-primary);">5%</strong>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Content: Candidate Rankings & Analysis -->
+        <section class="content-area">
+
+            <!-- Fairness & Ethics Disclaimer Banner -->
+            <div class="ethics-banner">
+                <span>🛡️</span>
+                <div>
+                    <strong>Recruiter Decision-Support System:</strong> Scores are computed strictly on skills, work tenure, education, and NLP text similarity. Protected attributes (age, gender, race, religion) are not evaluated.
+                </div>
+            </div>
+
+            <!-- Executive KPI Summary Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon">👥</div>
+                    <div class="kpi-info">
+                        <div class="kpi-label">TOTAL APPLICANTS</div>
+                        <div class="kpi-value" id="kpiTotal">--</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🎯</div>
+                    <div class="kpi-info">
+                        <div class="kpi-label">AVG MATCH SCORE</div>
+                        <div class="kpi-value" id="kpiAvgScore">--</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🌟</div>
+                    <div class="kpi-info">
+                        <div class="kpi-label">STRONG MATCHES (&ge;70%)</div>
+                        <div class="kpi-value" id="kpiStrong">--</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">⚠️</div>
+                    <div class="kpi-info">
+                        <div class="kpi-label">PRIMARY SKILL GAP</div>
+                        <div class="kpi-value" id="kpiTopGap" style="font-size: 1rem;">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search, Filter, & Sort Controls -->
+            <div class="toolbar">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Search candidate name, skills, or file...">
+                </div>
+
+                <div class="filter-group">
+                    <select id="scoreFilter" class="select-control" title="Filter by Match Strength">
+                        <option value="all">All Match Levels</option>
+                        <option value="high">Strong Match (&ge;70%)</option>
+                        <option value="mod">Moderate Match (45-69%)</option>
+                        <option value="low">Weak Match (&lt;45%)</option>
+                    </select>
+
+                    <select id="sortSelect" class="select-control" title="Sort Candidates">
+                        <option value="rank_asc">Sort by: Rank (High to Low)</option>
+                        <option value="score_desc">Score (Highest First)</option>
+                        <option value="score_asc">Score (Lowest First)</option>
+                        <option value="name_asc">Candidate Name (A-Z)</option>
+                    </select>
+
+                    <div class="view-toggle">
+                        <button class="view-toggle-btn active" data-view="table" title="Table View">☰ Table</button>
+                        <button class="view-toggle-btn" data-view="cards" title="Grid Cards View">⊞ Cards</button>
+                        <button class="view-toggle-btn" data-view="analytics" title="Executive Analytics & Skill Heatmap">📊 Analytics</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Candidates Results Card -->
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2 id="panelCardTitle" class="panel-title">
+                        <span>🏆</span> Candidate Rankings
+                    </h2>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <span id="totalCandidatesBadge" style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">
+                            Loading candidates...
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Table View Container -->
+                <div id="tableContainer" class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">Rank</th>
+                                <th>Candidate</th>
+                                <th>Overall Score</th>
+                                <th>Skills (50%)</th>
+                                <th>NLP Sim (30%)</th>
+                                <th>Exp</th>
+                                <th>Matched Skills</th>
+                            </tr>
+                        </thead>
+                        <tbody id="candidatesTableBody">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Cards Grid View Container -->
+                <div id="candidatesCardsGrid" class="cards-grid" style="padding: 1.25rem; display: none;">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <!-- Analytics & Skill Frequency Heatmap View Container -->
+                <div id="analyticsContainer" class="analytics-view" style="padding: 1.25rem; display: none;">
+                    <div class="analytics-grid">
+                        <!-- 1. Skill Frequency Distribution & Heatmap -->
+                        <div class="analytics-box" style="grid-column: 1 / -1;">
+                            <div class="analytics-box-header">
+                                <h3>📊 Skill Frequency Distribution & Talent Pool Heatmap</h3>
+                                <span class="analytics-box-sub">Percentage and count of applicants possessing each skill (Blue = Required by JD, Teal = Bonus/Extra)</span>
+                            </div>
+                            <div id="skillsFrequencyChart" class="skills-freq-grid">
+                                <!-- Dynamically injected skill bars -->
+                            </div>
+                        </div>
+
+                        <!-- 2. Score Distribution Histogram -->
+                        <div class="analytics-box">
+                            <div class="analytics-box-header">
+                                <h3>📈 Candidate Score Distribution Curve</h3>
+                                <span class="analytics-box-sub">Applicant spread across 100-point match brackets</span>
+                            </div>
+                            <div id="scoreHistogramChart">
+                                <!-- Dynamically injected score distribution bars -->
+                            </div>
+                        </div>
+
+                        <!-- 3. Experience Level Breakdown -->
+                        <div class="analytics-box">
+                            <div class="analytics-box-header">
+                                <h3>⏳ Experience Level Distribution</h3>
+                                <span class="analytics-box-sub">Applicant career tenure distribution vs 2.0 yrs JD target</span>
+                            </div>
+                            <div id="experienceDistributionChart">
+                                <!-- Dynamically injected experience bars -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Unified "Add & Manage Resumes" Modal -->
+    <div id="addResumeModal" class="modal-backdrop">
+        <div class="modal-card" style="max-width: 680px;">
+            <div class="modal-header">
+                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
+                    Candidate Resumes Management
+                </h3>
+                <button class="close-btn close-modal-trigger">&times;</button>
+            </div>
+            
+            <!-- Modal Tabs -->
+            <div class="modal-tabs">
+                <button class="tab-btn active" data-modal-tab="tab-upload">📤 Upload Files</button>
+                <button class="tab-btn" data-modal-tab="tab-paste">✍️ Paste Resume Text</button>
+                <button class="tab-btn" data-modal-tab="tab-manage">📁 Manage Files</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Tab 1: Upload Files -->
+                <div id="tab-upload" class="modal-tab-content active">
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                        Upload one or multiple resumes from your computer in <strong>PDF</strong>, <strong>DOCX</strong>, or <strong>TXT</strong> format.
+                    </p>
+                    <div id="modalDropzone" class="dropzone" style="padding: 2.5rem 1.5rem;">
+                        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📂</div>
+                        <div class="dropzone-text" style="font-size: 1rem; font-weight: 600;">
+                            Drag & drop candidate resumes here, or browse
+                        </div>
+                        <div class="dropzone-hint" style="margin-top: 0.35rem;">
+                            Supports .pdf, .docx, and .txt files (up to 16MB each)
+                        </div>
+                    </div>
+                    <input type="file" id="modalFileInput" multiple accept=".txt,.pdf,.docx" style="display: none;">
+                    <div id="uploadStatusMessage" style="margin-top: 0.75rem; font-size: 0.85rem; display: none;"></div>
+                </div>
+
+                <!-- Tab 2: Paste Resume Text -->
+                <div id="tab-paste" class="modal-tab-content" style="display: none;">
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                        Paste the full text or summary of a candidate's resume below to create and evaluate it immediately.
+                    </p>
+                    <div style="margin-bottom: 0.75rem;">
+                        <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">
+                            Candidate Name (Optional - auto-detected if left blank):
+                        </label>
+                        <input type="text" id="pasteCandName" class="search-input" placeholder="e.g. John Doe">
+                    </div>
+                    <div>
+                        <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">
+                            Resume Text Content:
+                        </label>
+                        <textarea id="pasteCandContent" rows="10" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; outline: none;" placeholder="Paste candidate resume text, skills, experience, and education here..."></textarea>
+                    </div>
+                    <div style="margin-top: 1rem; display: flex; justify-content: flex-end;">
+                        <button id="submitPasteResumeBtn" class="btn btn-primary">
+                            <span>➕</span> Add & Score Candidate
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Manage Files -->
+                <div id="tab-manage" class="modal-tab-content" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                            Active resumes currently evaluated in the <code style="background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 4px;">resumes/</code> folder:
+                        </p>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button id="restoreSamplesBtn" class="btn btn-secondary btn-sm" title="Restore 12 sample candidates">
+                                Restore Samples
+                            </button>
+                            <button id="clearAllResumesBtn" class="btn btn-secondary btn-sm" style="color: #dc2626; border-color: #fecaca;" title="Remove all resumes">
+                                Clear All
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="resumesFileListContainer" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);">
+                        <!-- Injected dynamically via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Candidate Detail Modal -->
+    <div id="candidateModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="candidateModalTitle" style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
+                    Candidate Details
+                </h3>
+                <button class="close-btn close-modal-trigger">&times;</button>
+            </div>
+            <div id="candidateModalBody" class="modal-body">
+                <!-- Dynamically injected candidate breakdown -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Description Editor Modal -->
+    <div id="jdModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
+                    Edit Target Job Description
+                </h3>
+                <button class="close-btn close-modal-trigger">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    Edit the Job Description below. Updating will re-extract required skills, experience, and re-score all resumes in real time.
+                </p>
+                <textarea id="jdEditorText" rows="14" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 0.825rem; line-height: 1.5; outline: none;"></textarea>
+            </div>
+            <div class="modal-header" style="justify-content: flex-end; background: var(--bg-surface-subtle);">
+                <button class="btn btn-secondary close-modal-trigger" style="margin-right: 0.5rem;">Cancel</button>
+                <button id="saveJdBtn" class="btn btn-primary">Save & Re-rank</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
